@@ -140,11 +140,45 @@ static void YTKACERefitVideo(UIView *player) {
     video.frame = base != nil ? base.CGRectValue : video.frame;
 }
 
+// iPhone Duo player layout (DuoDeskPlayer.mm). It shares this hook because
+// YTKACE hooks a method once, and runs last so the laptop-posture split sets
+// the final video frame.
+void YTKACEDuoPlayerLayout(UIView *player);
+
+static NSString *const YTKACEAmbientOffKey = @"YTKACE.Preference.Player.AmbientDisabled";
+static char YTKACEAmbientOffAppliedKey;
+
+// Ambient mode: YouTube tints the space around the video to match it. Painting
+// the player's views black covers that tint. Undone once when turned off.
+static void YTKACEApplyAmbientOff(UIView *player) {
+    const BOOL off = YTKACEFeatureEnabled(YTKACEAmbientOffKey);
+    const BOOL applied = objc_getAssociatedObject(player, &YTKACEAmbientOffAppliedKey) != nil;
+    if (!off && !applied) return;
+    UIView *container = nil;
+    @try {
+        container = [player valueForKey:@"renderingViewContainer"];
+    } @catch (__unused NSException *exception) {
+    }
+    UIView *video = YTKACENotchValue(player, @"renderingView");
+    UIColor *color = off ? UIColor.blackColor : nil;
+    player.backgroundColor = UIColor.blackColor;
+    if ([container isKindOfClass:UIView.class]) container.backgroundColor = color;
+    if ([video isKindOfClass:UIView.class]) video.backgroundColor = color;
+    if (off != applied) {
+        objc_setAssociatedObject(player, &YTKACEAmbientOffAppliedKey, off ? @YES : nil,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        YTKACEDebugLog(@"ambient", @"%@ container=%@ video=%@", off ? @"off" : @"restored",
+                       NSStringFromClass(container.class), NSStringFromClass(video.class));
+    }
+}
+
 static void YTKACEPlayerLayout(UIView *receiver, SEL selector) {
     ((void (*)(id, SEL))OriginalPlayerLayout)(receiver, selector);
+    YTKACEApplyAmbientOff(receiver);
     if (YTKACEFeatureEnabled(YTKACENotchSafeKey) || YTKACEVideoSetFrameOriginals.count != 0) {
         YTKACERefitVideo(receiver);
     }
+    YTKACEDuoPlayerLayout(receiver);
 }
 
 static void YTKACEPlayerSetAspectRatio(UIView *receiver, SEL selector, CGFloat aspectRatio) {

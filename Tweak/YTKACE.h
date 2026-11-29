@@ -46,6 +46,7 @@ void YTKACEOpenPausedVideoActivated(id player);
 void YTKACEFullscreenVideoActivated(id player);
 BOOL YTKACEQueueVideoIsLive(NSString * _Nullable videoID, id _Nullable player);
 void YTKACEInstallCaptionHooks(void);
+void YTKACEInstallAirPlayCaptionHooks(void);
 void YTKACEInstallTranscriptHooks(void);
 NSArray<NSDictionary *> *_Nullable YTKACEParseCaptionCues(NSData *data);
 NSArray *_Nullable YTKACECaptionTracksForResponse(id playerResponse);
@@ -103,6 +104,11 @@ void YTKACEStartCastDiscovery(void);
 void YTKACEInstallTabBarHooks(void);
 void YTKACEInstallDuoTabBarHooks(void);
 void YTKACEInstallDuoDeskPlayerHooks(void);
+void YTKACEInstallDuoDeskPanelHooks(void);
+// The laptop panel below the crease (CGRectNull for the crease hides it).
+void YTKACEDuoDeskPanelUpdate(UIView *player, CGRect fold);
+// Crops the laptop layout's picture to fill the half above the crease.
+extern NSString * const YTKACEDuoDeskFillKey;
 void YTKACEInstallDuoStatusBarHooks(void);
 void YTKACERefreshPivotBarBackground(void);
 BOOL YTKACELiquidGlassAvailable(void);
