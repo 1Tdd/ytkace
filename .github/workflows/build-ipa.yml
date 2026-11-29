@@ -132,3 +132,36 @@ jobs:
           path: ${{ steps.inject.outputs.ipa }}
           archive: false
           if-no-files-found: error
+
+  # GitHub serves release files much faster than Actions artifacts, and with a
+  # direct link that opens on the iPhone. One pre-release per version; a new
+  # build of the same version replaces its files. Made with the workflow token,
+  # so it doesn't start the Repo workflow.
+  release:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*.{ipa,deb}"
+          merge-multiple: true
+          path: files
+
+      - name: Pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l files
+          test -n "$(find files -name '*.ipa' -print -quit)"
+          version="$(sed -n 's/^Version: //p' control | tr -d '\r')"
+          tag="v$version"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "YTKACE $version" \
+              --notes "Test build from main ($GITHUB_SHA). Not verified on device."
+          fi
+          gh release upload "$tag" files/*.ipa files/*.deb --clobber
