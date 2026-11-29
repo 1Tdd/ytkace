@@ -1,5 +1,6 @@
 maybe-inherited YTActionSheetDialogViewController viewDidAppear:
 maybe-inherited YTAppViewController traitCollectionDidChange:
+maybe-inherited YTBigBoardOverlayView setFrame:
 maybe-inherited YTContextualSheetViewController viewDidAppear:
 maybe-inherited YTContextualSheetViewController viewWillAppear:
 maybe-inherited YTContextualSheetViewController viewWillLayoutSubviews
@@ -19,6 +20,8 @@ maybe-inherited YTMainAppVideoPlayerOverlayViewController setPaidContentWithPlay
 maybe-inherited YTMultiLineSearchBarView layoutSubviews
 maybe-inherited YTPaidContentViewController setPaidContentRenderer:
 maybe-inherited YTPaidContentViewController viewDidAppear:
+maybe-inherited YTPivotBarIndicatorView layoutSubviews
+maybe-inherited YTPivotBarIndicatorView setHidden:
 maybe-inherited YTPivotBarItemView traitCollectionDidChange:
 maybe-inherited YTPivotBarView hitTest:withEvent:
 maybe-inherited YTPivotBarView liquidGlassEffect
