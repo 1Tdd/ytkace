@@ -108,8 +108,13 @@ int main(void) {
         assert(YTKACEInstallInstanceHook(@"HookRenamed", @"value", (IMP)renamed, &renamedOriginal));
         assert([[HookRenamedImpl new] value] == 6);
 
-        assert([YTKACEFailedHooks() containsObject:@"-[MissingClass value]"]);
-        assert([YTKACEFailedHooks() containsObject:@"-[HookParent missingSelector]"]);
+        assert([YTKACEFailedHooks() containsObject:@"-[HookChild value]"]);
+        assert(![YTKACEFailedHooks() containsObject:@"-[MissingClass value]"]);
+        assert([YTKACEUnavailableHooks() containsObject:@"-[MissingClass value]"]);
+        assert([YTKACEUnavailableHooks() containsObject:@"-[HookParent missingSelector]"]);
+        assert(YTKACEAddInstanceMethod(@"HookParent", @"missingSelector", (IMP)first, "q@:"));
+        assert(YTKACEInstallInstanceHook(@"HookParent", @"missingSelector", (IMP)second, &original));
+        assert(![YTKACEUnavailableHooks() containsObject:@"-[HookParent missingSelector]"]);
         assert(![YTKACEFailedHooks() containsObject:@"-[HookParent value]"]);
         puts("Hook chaining, repeat registration, inheritance, class methods, and missing targets passed.");
     }

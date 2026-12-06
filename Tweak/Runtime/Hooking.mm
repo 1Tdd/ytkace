@@ -46,7 +46,8 @@ static BOOL YTKACEInstallHook(NSString *className,
                               NSString *selectorName,
                               BOOL classMethod,
                               IMP replacement,
-                              IMP *originalStorage) {
+                              IMP *originalStorage,
+                              BOOL *unavailable) {
     if (className.length == 0 || selectorName.length == 0 || replacement == NULL) {
         return NO;
     }
@@ -57,6 +58,7 @@ static BOOL YTKACEInstallHook(NSString *className,
         cls = NSClassFromString([className stringByAppendingString:@"Impl"]);
     }
     if (cls == Nil) {
+        *unavailable = YES;
         return NO;
     }
 
@@ -76,7 +78,10 @@ static BOOL YTKACEInstallHook(NSString *className,
         }
 
         Method method = class_getInstanceMethod(targetClass, selector);
-        if (method == NULL) return NO;
+        if (method == NULL) {
+            *unavailable = YES;
+            return NO;
+        }
         selector = method_getName(method);
         IMP original = method_getImplementation(method);
         const char *types = method_getTypeEncoding(method);
@@ -110,14 +115,32 @@ static NSMutableOrderedSet<NSString *> *YTKACEHookFailures(void) {
     return failures;
 }
 
-// Hooks that retry only count as failed while their last attempt failed.
-static BOOL YTKACENoteHookResult(NSString *className, NSString *selectorName, BOOL classMethod, BOOL installed) {
+static NSMutableOrderedSet<NSString *> *YTKACEMissingTargets(void) {
+    static NSMutableOrderedSet<NSString *> *missing = [NSMutableOrderedSet new];
+    return missing;
+}
+
+// A missing selector on this build is distinct from rejecting an existing
+// method (e.g. a hook cycle). Retries can move a target between categories.
+static BOOL YTKACERegisterHook(NSString *className, NSString *selectorName, BOOL classMethod,
+                               IMP replacement, IMP *originalStorage) {
+    BOOL unavailable = NO;
+    BOOL installed = YTKACEInstallHook(className, selectorName, classMethod, replacement,
+                                      originalStorage, &unavailable);
     NSString *name = [NSString stringWithFormat:@"%@[%@ %@]", classMethod ? @"+" : @"-", className, selectorName];
     @synchronized (YTKACEHookLock()) {
-        if (installed) [YTKACEHookFailures() removeObject:name];
+        if (unavailable) [YTKACEMissingTargets() addObject:name];
+        else [YTKACEMissingTargets() removeObject:name];
+        if (installed || unavailable) [YTKACEHookFailures() removeObject:name];
         else [YTKACEHookFailures() addObject:name];
     }
     return installed;
+}
+
+NSArray<NSString *> *YTKACEUnavailableHooks(void) {
+    @synchronized (YTKACEHookLock()) {
+        return [YTKACEMissingTargets().array copy];
+    }
 }
 
 NSArray<NSString *> *YTKACEFailedHooks(void) {
@@ -130,16 +153,14 @@ BOOL YTKACEInstallInstanceHook(NSString *className,
                                NSString *selectorName,
                                IMP replacement,
                                IMP *originalStorage) {
-    return YTKACENoteHookResult(className, selectorName, NO,
-        YTKACEInstallHook(className, selectorName, NO, replacement, originalStorage));
+    return YTKACERegisterHook(className, selectorName, NO, replacement, originalStorage);
 }
 
 BOOL YTKACEInstallClassHook(NSString *className,
                             NSString *selectorName,
                             IMP replacement,
                             IMP *originalStorage) {
-    return YTKACENoteHookResult(className, selectorName, YES,
-        YTKACEInstallHook(className, selectorName, YES, replacement, originalStorage));
+    return YTKACERegisterHook(className, selectorName, YES, replacement, originalStorage);
 }
 
 BOOL YTKACEAddInstanceMethod(NSString *className,

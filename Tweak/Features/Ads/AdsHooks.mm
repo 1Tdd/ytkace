@@ -570,45 +570,18 @@ static BOOL YTKACEShouldDropReelObject(id object) {
 }
 
 static void YTKACEInfiniteReelSetReels(id receiver, SEL selector, id reels) {
-    if (reels != nil) {
-        if ([reels isKindOfClass:NSMutableOrderedSet.class]) {
-            NSMutableOrderedSet *set = (NSMutableOrderedSet *)reels;
-            NSMutableIndexSet *indices = [NSMutableIndexSet indexSet];
-            for (NSUInteger i = 0; i < set.count; i++) {
-                if (YTKACEShouldDropReelObject(set[i])) {
-                    [indices addIndex:i];
-                }
-            }
-            [set removeObjectsAtIndexes:indices];
-        } else if ([reels isKindOfClass:NSOrderedSet.class]) {
-            NSMutableOrderedSet *set = [reels mutableCopy];
-            NSMutableIndexSet *indices = [NSMutableIndexSet indexSet];
-            for (NSUInteger i = 0; i < set.count; i++) {
-                if (YTKACEShouldDropReelObject(set[i])) {
-                    [indices addIndex:i];
-                }
-            }
-            [set removeObjectsAtIndexes:indices];
-            reels = set;
-        } else if ([reels isKindOfClass:NSMutableArray.class]) {
-            NSMutableArray *arr = (NSMutableArray *)reels;
-            NSMutableIndexSet *indices = [NSMutableIndexSet indexSet];
-            for (NSUInteger i = 0; i < arr.count; i++) {
-                if (YTKACEShouldDropReelObject(arr[i])) {
-                    [indices addIndex:i];
-                }
-            }
-            [arr removeObjectsAtIndexes:indices];
-        } else if ([reels isKindOfClass:NSArray.class]) {
-            NSMutableArray *arr = [reels mutableCopy];
-            NSMutableIndexSet *indices = [NSMutableIndexSet indexSet];
-            for (NSUInteger i = 0; i < arr.count; i++) {
-                if (YTKACEShouldDropReelObject(arr[i])) {
-                    [indices addIndex:i];
-                }
-            }
-            [arr removeObjectsAtIndexes:indices];
-            reels = arr;
+    // Never edit the data source's collection while it may be enumerating it.
+    if ([reels isKindOfClass:NSOrderedSet.class] || [reels isKindOfClass:NSArray.class]) {
+        NSMutableIndexSet *drop = [NSMutableIndexSet indexSet];
+        NSUInteger index = 0;
+        for (id reel in reels) {
+            if (YTKACEShouldDropReelObject(reel)) [drop addIndex:index];
+            ++index;
+        }
+        if (drop.count) {
+            id copy = [reels mutableCopy];
+            [copy removeObjectsAtIndexes:drop];
+            reels = copy;
         }
     }
     if (OriginalInfiniteReelSetReels != NULL) {
@@ -652,8 +625,8 @@ static BOOL YTKACEShortsAdBytes(NSData *data) {
 
 static id YTKACEReelContentModel(id receiver, SEL selector, id entry) {
     if (YTKACEFeatureEnabled(YTKACENoAdsKey)) {
-        NSData *data = ((id (*)(id, SEL))objc_msgSend)(entry, @selector(data));
-        if (YTKACEAdBytes(data) || YTKACEShortsAdBytes(data)) {
+        id data = YTKACEObjectValue(entry, @"data");
+        if ([data isKindOfClass:NSData.class] && (YTKACEAdBytes(data) || YTKACEShortsAdBytes(data))) {
             return nil;
         }
     }
@@ -890,14 +863,18 @@ void YTKACEInstallAdsHooks(void) {
                               @"createAdsPlaybackCoordinator",
                               (IMP)YTKACENoAdsPlaybackCoordinator,
                               &OriginalCreateAdsPlaybackCoordinator);
-    YTKACEInstallInstanceHook(@"YTReelDataSource",
-                              @"makeContentModelForEntry:",
-                              (IMP)YTKACEReelContentModel,
-                              &OriginalReelContentModel);
-    YTKACEInstallInstanceHook(@"YTReelInfinitePlaybackDataSource",
-                              @"setReels:",
-                              (IMP)YTKACEInfiniteReelSetReels,
-                              &OriginalInfiniteReelSetReels);
+    // Recent builds moved the factory to the model's metaclass and the
+    // collection setter to the base data source. Install only one of each.
+    if (!YTKACEInstallClassHook(@"YTReelContentModel", @"makeContentModelForEntry:",
+                                (IMP)YTKACEReelContentModel, &OriginalReelContentModel)) {
+        YTKACEInstallInstanceHook(@"YTReelDataSource", @"makeContentModelForEntry:",
+                                  (IMP)YTKACEReelContentModel, &OriginalReelContentModel);
+    }
+    if (!YTKACEInstallInstanceHook(@"YTReelDataSource", @"setReels:",
+                                   (IMP)YTKACEInfiniteReelSetReels, &OriginalInfiniteReelSetReels)) {
+        YTKACEInstallInstanceHook(@"YTReelInfinitePlaybackDataSource", @"setReels:",
+                                  (IMP)YTKACEInfiniteReelSetReels, &OriginalInfiniteReelSetReels);
+    }
     YTKACEInstallInstanceHook(@"YTReelContentModel",
                               @"shouldDisplay",
                               (IMP)YTKACEReelShouldDisplay,

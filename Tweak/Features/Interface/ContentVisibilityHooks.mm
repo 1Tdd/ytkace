@@ -3845,10 +3845,11 @@ void YTKACEInstallContentVisibilityHooks(void) {
                               @"setPaidContentWithPlayerData:",
                               (IMP)YTKACESetPaidContentPlayerData,
                               &OriginalSetPaidContentPlayerData);
-    YTKACEInstallInstanceHook(@"YTPaidContentViewController",
-                              @"setPaidContentRenderer:",
-                              (IMP)YTKACESetPaidContentRenderer,
-                              &OriginalSetPaidContentRenderer);
+    if (!YTKACEInstallInstanceHook(@"YTPaidContentController", @"setPaidContentRenderer:",
+                                   (IMP)YTKACESetPaidContentRenderer, &OriginalSetPaidContentRenderer)) {
+        YTKACEInstallInstanceHook(@"YTPaidContentViewController", @"setPaidContentRenderer:",
+                                  (IMP)YTKACESetPaidContentRenderer, &OriginalSetPaidContentRenderer);
+    }
     YTKACEInstallInstanceHook(@"YTIPlayerResponse",
                               @"hasPaidContentOverlay",
                               (IMP)YTKACEHasPaidContentOverlay,

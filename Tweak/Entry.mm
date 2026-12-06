@@ -80,8 +80,11 @@ static void YTKACEInstallModules(void) {
     // Some hooks retry for about 30 seconds while YouTube loads its services.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         NSArray<NSString *> *failed = YTKACEFailedHooks();
-        YTKACEDownloadLog(@"hooks", @"installed=%lu failed=%lu %@", (unsigned long)YTKACEInstalledHookCount(),
-            (unsigned long)failed.count, [failed componentsJoinedByString:@" "]);
+        NSArray<NSString *> *missing = YTKACEUnavailableHooks();
+        YTKACEDownloadLog(@"hooks", @"installed=%lu failed=%lu unavailable=%lu %@",
+            (unsigned long)YTKACEInstalledHookCount(), (unsigned long)failed.count,
+            (unsigned long)missing.count, [failed componentsJoinedByString:@" "]);
+        if (missing.count) YTKACEDownloadLog(@"hooks", @"unavailable: %@", [missing componentsJoinedByString:@" "]);
     });
 }
 

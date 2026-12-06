@@ -26,7 +26,9 @@ FOUNDATION_EXPORT BOOL YTKACEAddInstanceMethod(
 
 FOUNDATION_EXPORT NSUInteger YTKACEInstalledHookCount(void);
 
-// Hooks whose last install attempt failed, such as "-[Class selector]".
+// Absent classes/selectors include compatibility probes for other app versions.
+FOUNDATION_EXPORT NSArray<NSString *> *YTKACEUnavailableHooks(void);
+// Installation rejected despite a present target, or invalid arguments.
 FOUNDATION_EXPORT NSArray<NSString *> *YTKACEFailedHooks(void);
 
 FOUNDATION_EXPORT NSArray<NSString *> *YTKACEAppClassNames(void);
