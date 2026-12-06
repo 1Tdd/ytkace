@@ -39,6 +39,9 @@
 "Brightness, volume, hold and tap to seek" = "Brilho, volume, segurar e tocar para avançar";
 "Buttons, downloads, and feed options" = "Botões, downloads e opções do feed";
 "Cancel" = "Cancelar";
+"Open Link" = "Abrir link";
+"Paste a YouTube link." = "Cole um link do YouTube.";
+"Open" = "Abrir";
 "Captions Off" = "Legendas desativadas";
 "Captions On" = "Legendas ativadas";
 "Cards" = "Cards";
@@ -212,6 +215,8 @@
 "Remove YouTube Logo" = "Ocultar logo do YouTube";
 "Removes YouTube Mix playlists from the feed." = "Remove as playlists Mix do YouTube do feed.";
 "Removes community posts from the feed." = "Remove as postagens da comunidade do feed.";
+"Keep Posts on Channels" = "Manter postagens nos canais";
+"Still show posts on channel pages when posts are removed." = "Continuar mostrando postagens nos canais quando forem ocultadas.";
 "Removes horizontal shelves like Watch again from the feed." = "Remove do feed seções horizontais como Assistir novamente.";
 "Removes playable games from the feed." = "Remove os jogos Playables do feed.";
 "Removes the Messages button." = "Remove o botão de mensagens.";
@@ -918,6 +923,8 @@
 "Remove Notifications Button" = "Ocultar botão de notificações";
 "Remove Messages Button" = "Ocultar botão de mensagens";
 "Remove Search Button" = "Ocultar botão de pesquisa";
+"Hold Search to Open Link" = "Segurar busca para abrir link";
+"Hold the search button to open a copied YouTube link." = "Segure o botão de busca para abrir um link do YouTube copiado.";
 "Ask before opening the Cast menu." = "Pergunta antes de abrir o menu Transmitir.";
 "Needs the Liquid Glass tab bar." = "Requer a barra de abas Liquid Glass.";
 "Pure black background in dark mode." = "Fundo preto puro no modo escuro.";
@@ -1026,6 +1033,8 @@
 "Add a button that opens the quality menu." = "Adiciona um botão que abre o menu de qualidade.";
 "Auto Fullscreen" = "Tela cheia automática";
 "Videos open in fullscreen." = "Os vídeos abrem em tela cheia.";
+"Auto Fullscreen Only When Open" = "Tela cheia só quando aberto";
+"On the iPhone Duo, keep videos upright while it's closed." = "No iPhone Duo, manter os vídeos na vertical quando fechado.";
 "Exit Fullscreen at End" = "Sair da tela cheia no fim";
 "Leave fullscreen when a video ends." = "Sai da tela cheia quando um vídeo termina.";
 "Swipe to Seek" = "Deslizar para avançar";
@@ -1069,10 +1078,14 @@
 "30 Seconds" = "30 segundos";
 "Like" = "Gostei";
 "5 Minutes" = "5 minutos";
+"10 Minutes" = "10 minutos";
+"20 Minutes" = "20 minutos";
 "Previous/Next" = "Anterior/próximo";
 "Cast Button" = "Botão Transmitir";
 "No channels" = "Nenhum canal";
 "How far a swipe across the video seeks." = "Quanto um deslize no vídeo avança.";
+"Whole Video Limit" = "Limite do vídeo inteiro";
+"With Whole Video, long videos seek at most this far per swipe." = "Com Vídeo inteiro, vídeos longos avançam no máximo isso por deslize.";
 "Hide the More videos button and the swipe up that opens it." = "Oculta o botão Mais vídeos e o deslize para cima que o abre.";
 "Bypass Premium Device Limit" = "Burlar limite de dispositivos do Premium";
 "Show dislikes from returnyoutubedislike.com under Like." = "Mostra os Não gostei do returnyoutubedislike.com abaixo de Gostei.";
@@ -1117,6 +1130,8 @@
 "Check your connection and try again." = "Verifique sua conexão e tente novamente.";
 "Try %@ > %@ in YTKACE settings." = "Tente %@ > %@ nas configurações do YTKACE.";
 "Disable PiP for Miniplayer" = "Desativar PiP no miniplayer";
+"PiP Only With Button" = "PiP só com o botão";
+"PiP never opens on its own when you close a video or leave the app, only with the PiP button." = "O PiP não abre sozinho ao fechar um vídeo ou sair do app, só com o botão de PiP.";
 "Don't open picture in picture when you leave the app from the miniplayer." = "Não abrir picture in picture ao sair do app pelo miniplayer.";
 "Backup" = "Backup";
 "Back up and restore settings and downloads" = "Faça backup e restaure ajustes e downloads";
@@ -1140,3 +1155,8 @@
 "Drop a button here to put it in ⋯." = "Solte um botão aqui para colocá-lo no ⋯.";
 "Fill Screen" = "Preencher tela";
 "Playback Settings" = "Configurações de reprodução";
+"YouTube Volume" = "Volume do YouTube";
+"YouTube Volume Max" = "Volume máx. do YouTube";
+"YouTube Volume only changes YouTube, not the phone." = "O volume do YouTube só muda o YouTube, não o celular.";
+"Remove Lens" = "Remover Lens";
+"Hide the Lens button that shows when you pause a Short." = "Oculta o botão Lens que aparece ao pausar um Short.";

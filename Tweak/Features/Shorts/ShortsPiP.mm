@@ -102,6 +102,21 @@ static BOOL YTKACELibraryOwnsPiP(void) {
     return session.currentURL != nil && session.player.rate != 0.0f;
 }
 
+BOOL YTKACEPiPUserStartActive(void);
+
+// "PiP Only With Button": nothing but the YTKACE PiP button may start PiP.
+// A PiP that is already open is left alone.
+static BOOL YTKACEPiPButtonOnlyBlocks(void) {
+    if (!YTKACEFeatureEnabled(YTKACEPiPButtonOnlyKey)) return NO;
+    BOOL blocked = !YTKACEPiPUserStartActive();
+    static BOOL lastBlocked;
+    if (blocked != lastBlocked) {
+        lastBlocked = blocked;
+        YTKACEDebugLog(@"pip", @"button-only block=%@", blocked ? @"YES" : @"NO");
+    }
+    return blocked;
+}
+
 static BOOL YTKACEControllerIsReel(id controller) {
     id current = YTKACEShortsPiPOwner(controller);
     if (current == nil) current = controller;
@@ -120,6 +135,7 @@ static BOOL YTKACEControllerIsReel(id controller) {
 
 static BOOL YTKACEShortsBlocksPiP(id controller) {
     if (YTKACELibraryOwnsPiP()) return YES;
+    if (YTKACEPiPButtonOnlyBlocks()) return YES;
     if (YTKACEMiniplayerBlocksPiP()) return YES;
     if (YTKACEFeatureEnabled(YTKACEShortsPiPKey) && YTKACEControllerIsReel(controller)) {
         return YES;

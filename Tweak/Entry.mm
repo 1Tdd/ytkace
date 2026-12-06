@@ -4,6 +4,7 @@
 #import "Features/SponsorBlock/DeArrow.h"
 #import "Features/SponsorBlock/SponsorThumbnailBadge.h"
 #import "Runtime/Hooking.h"
+#import "Features/Playback/YouTubeVolume.h"
 #import "Runtime/Preferences.h"
 
 #import <UIKit/UIKit.h>
@@ -64,6 +65,7 @@ static void YTKACEInstallModules(void) {
     YTKACEInstallDuoStatusBarHooks();
     YTKACEInstallNavigationBehaviorHooks();
     YTKACEInstallPlayerGestureHooks();
+    YTKACEInstallYouTubeVolumeHooks();
     YTKACEInstallOverlayVisibilityHooks();
     YTKACEInstallContentVisibilityHooks();
     YTKACEInstallNavigationVisibilityHooks();

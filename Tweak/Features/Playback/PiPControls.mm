@@ -27,10 +27,16 @@ static BOOL YTKACEPiPBool(id object, NSString *name) {
 }
 
 double YTKACECurrentPlaybackRate(void);
+// "PiP Only With Button": YouTube may ask for PiP by itself (leaving the app,
+// closing a video). Only a tap on the YTKACE PiP button opens a short window
+// in which YouTube is allowed to say yes. See YTKACEShortsBlocksPiP.
+static CFAbsoluteTime YTKACEPiPUserStartUntil;
+BOOL YTKACEPiPUserStartActive(void);
 
 @interface YTKACEPiPCoordinator : NSObject <AVPictureInPictureControllerDelegate>
 + (instancetype)sharedCoordinator;
 @property(nonatomic, weak) UIView *overlay;
+@property(nonatomic, weak) id requestedNativePiP;
 @property(nonatomic, strong) AVPictureInPictureController *controller;
 @property(nonatomic, strong) AVPlayer *player;
 @property(nonatomic, strong) AVPlayerItem *playerItem;
@@ -283,6 +289,8 @@ double YTKACECurrentPlaybackRate(void);
         [self showError:@"PiP is not supported on this device."];
         return;
     }
+    self.requestedNativePiP = native;
+    YTKACEPiPUserStartUntil = CFAbsoluteTimeGetCurrent() + 4.0;
     SEL activate = NSSelectorFromString(@"activatePiPController");
     if ([native respondsToSelector:activate]) {
         ((void (*)(id, SEL))objc_msgSend)(native, activate);
@@ -495,7 +503,15 @@ static IMP OriginalPiPDidStop;
 static IMP OriginalPiPDeactivate;
 static BOOL YTKACEPiPStopping;
 
+BOOL YTKACEPiPUserStartActive(void) {
+    if (CFAbsoluteTimeGetCurrent() < YTKACEPiPUserStartUntil) return YES;
+    YTKACEPiPCoordinator *coordinator = YTKACEPiPCoordinator.sharedCoordinator;
+    return YTKACEPiPBool(coordinator.requestedNativePiP, @"pictureInPictureActive") ||
+        coordinator.controller.isPictureInPictureActive;
+}
+
 static void YTKACEPiPDidStop(id receiver, SEL selector) {
+    YTKACEPiPUserStartUntil = 0;
     const BOOL previous = YTKACEPiPStopping;
     YTKACEPiPStopping = YES;
     ((void (*)(id, SEL))OriginalPiPDidStop)(receiver, selector);
