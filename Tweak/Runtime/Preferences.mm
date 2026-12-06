@@ -422,6 +422,12 @@ id YTKACEPreferenceObject(NSString *key) {
     return YTKACECachedPreferenceObject(key);
 }
 
+void YTKACEStoreCachedValue(NSString *key, id value) {
+    if (!key.length || !value || [YTKACEPreferenceObject(key) isEqual:value]) return;
+    [YTKACEDefaults() setObject:value forKey:key];
+    YTKACEInvalidatePreferenceCache();
+}
+
 void YTKACESetPreferenceObject(NSString *key, id value) {
     if (key.length == 0) {
         return;

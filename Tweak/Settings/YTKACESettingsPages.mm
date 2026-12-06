@@ -256,6 +256,15 @@ static NSString *YTKACETrimmedNumber(double value) {
     return text;
 }
 
+static double YTKACESliderInitialValue(NSDictionary *item) {
+    id stored = YTKACEPreferenceObject(item[@"key"]);
+    double value = [stored respondsToSelector:@selector(doubleValue)] ? [stored doubleValue] : NAN;
+    double minimum = [item[@"minimum"] doubleValue];
+    double maximum = [item[@"maximum"] doubleValue];
+    if (!isfinite(value) || value < minimum || value > maximum) return [item[@"fallback"] doubleValue];
+    return value;
+}
+
 static NSString *YTKACESliderValueText(NSDictionary *item, double value) {
     NSString *unit = item[@"unit"];
     if ([unit isEqualToString:@"percent"]) {
@@ -691,17 +700,20 @@ NSString *YTKACEPickerSummary(NSString *key,
         self.tableView.backgroundColor = YTKACESettingsBackground();
     }
     [self.tableView reloadData];
+}
 
-    if ([self.title isEqualToString:YTKACELocalized(@"SponsorBlock")]) {
-        YTKACESponsorFetchUserInfo(^(BOOL success, double othersTimeSaved, NSInteger othersSkips, NSInteger submissions) {
-            (void)othersTimeSaved;
-            (void)othersSkips;
-            (void)submissions;
-            if (success) {
-                [self.tableView reloadData];
-            }
-        });
-    }
+// Opening settings must not create credentials or post preference changes
+// while UIKit is laying out the table. Refresh existing accounts after transition.
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (![self.title isEqualToString:YTKACELocalized(@"SponsorBlock")]) return;
+    id stored = YTKACEPreferenceObject(YTKACESponsorUserIDKey);
+    if (![stored isKindOfClass:NSString.class] || [stored length] < 8) return;
+    __weak YTKACEOptionsController *weakSelf = self;
+    YTKACESponsorFetchUserInfo(^(BOOL success, __unused double seconds, __unused NSInteger views, __unused NSInteger count) {
+        YTKACEOptionsController *page = weakSelf;
+        if (success && page.viewIfLoaded.window != nil) [page.tableView reloadData];
+    });
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
@@ -905,15 +917,6 @@ willDisplayHeaderView:(UIView *)view
                     (unsigned long)YTKACESponsorWhitelistedChannels().count,
                     YTKACELocalized(@"channels"),
                     YTKACELocalized(@"Tap to manage")];
-    } else if ([enTitle isEqualToString:@"User ID"]) {
-        NSString *userID = YTKACESponsorUserID();
-        NSString *displayID = userID.length > 18
-            ? [NSString stringWithFormat:@"%@...%@", [userID substringToIndex:8], [userID substringFromIndex:userID.length - 6]]
-            : userID;
-        subtitle = [NSString stringWithFormat:@"%@: %@ (%@)",
-                    YTKACELocalized(@"Current"),
-                    displayID,
-                    YTKACELocalized(@"Tap to copy")];
     }
 
     cell.detailTextLabel.text = subtitle;
@@ -1025,8 +1028,7 @@ willDisplayHeaderView:(UIView *)view
         cell.accessoryView = stepper;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if ([type isEqualToString:@"slider"] && [item[@"stacked"] boolValue]) {
-        double stored = [YTKACEPreferenceObject(item[@"key"]) doubleValue];
-        double value = stored > 0.0 ? stored : [item[@"fallback"] doubleValue];
+        double value = YTKACESliderInitialValue(item);
 
         UILabel *caption = [UILabel new];
         caption.text = item[@"title"];
@@ -1088,8 +1090,7 @@ willDisplayHeaderView:(UIView *)view
         cell.accessoryView = nil;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if ([type isEqualToString:@"slider"]) {
-        double stored = [YTKACEPreferenceObject(item[@"key"]) doubleValue];
-        double value = stored > 0.0 ? stored : [item[@"fallback"] doubleValue];
+        double value = YTKACESliderInitialValue(item);
         UIView *accessory = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 158.0, 46.0)];
         UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(0.0, 0.0, 158.0, 30.0)];
         slider.minimumTrackTintColor = YTKACEAccentColor();

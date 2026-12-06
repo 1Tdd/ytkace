@@ -303,14 +303,12 @@ class SponsorPreferencesTests(unittest.TestCase):
         self.assertEqual(compute_public_user_id(expected), expected)
         self.assertEqual(compute_public_user_id(expected.upper()), expected)
 
-    def test_real_user_id_with_space_and_public_id(self):
-        # The user's exact private ID from SponsorBlock PC
-        user_id = "8stXqLcoIvlTTSAjRdhBHDbWEBYD9UG81E2D "
+    def test_trailing_space_changes_public_id(self):
+        user_id = "synthetic-test-account-0001 "
         pub_id = compute_public_user_id(user_id)
-        # Expected public ID verified against official SponsorBlock server
-        self.assertEqual(pub_id, "252087ca6a3587302281c619b68e37bf9360a14b52242342509aa4cfe9da8f74")
+        self.assertEqual(pub_id, "98661c2f0e721f325b7b4969529caa26efb963253cec76146266dcbfa4c3d40c")
+        self.assertNotEqual(pub_id, compute_public_user_id(user_id.strip()))
 
-        # Stats on server for ItalianoDoc:
         seconds = 1921.495981725057 * 60.0
         skips = 2915
         subs = 13

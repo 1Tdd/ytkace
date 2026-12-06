@@ -211,7 +211,7 @@ void YTKACESetSponsorUserID(NSString *userID) {
     }
     NSString *current = YTKACEPreferenceObject(YTKACESponsorUserIDKey);
     if (clean.length > 0) {
-        if (current != nil && ![clean isEqualToString:current]) {
+        if (current != nil && ![clean isEqual:current]) {
             // User ID changed: reset cached community stats so old stats don't bleed into new ID
             YTKACESetPreferenceObject(YTKACESponsorOthersTimeSavedKey, @(0.0));
             YTKACESetPreferenceObject(YTKACESponsorOthersSkipsCountKey, @(0));
@@ -219,7 +219,6 @@ void YTKACESetSponsorUserID(NSString *userID) {
             YTKACESetPreferenceObject(YTKACESponsorUserNameKey, nil);
         }
         YTKACESetPreferenceObject(YTKACESponsorUserIDKey, clean);
-        YTKACESponsorFetchUserInfo(nil);
     } else {
         YTKACESetPreferenceObject(YTKACESponsorUserIDKey, nil);
         YTKACESetPreferenceObject(YTKACESponsorOthersTimeSavedKey, @(0.0));
@@ -237,7 +236,6 @@ NSString *YTKACEResetSponsorUserID(void) {
     YTKACESetPreferenceObject(YTKACESponsorOthersSkipsCountKey, @(0));
     YTKACESetPreferenceObject(YTKACESponsorSubmissionsCountKey, @(0));
     YTKACESetPreferenceObject(YTKACESponsorUserNameKey, nil);
-    YTKACESponsorFetchUserInfo(nil);
     return generated;
 }
 
@@ -565,7 +563,6 @@ BOOL YTKACESponsorImportConfig(NSString *rawInput, NSString **outSummary) {
             }
 
             if (importedItems.count > 0) {
-                YTKACESponsorFetchUserInfo(nil);
                 if (outSummary) {
                     *outSummary = [NSString stringWithFormat:@"%@: %@",
                                    YTKACELocalized(@"Imported"),
@@ -791,6 +788,98 @@ NSString *YTKACESponsorFormattedOthersTimeSaved(void) {
             YTKACELocalized(@"of their lives")];
 }
 
+typedef void (^YTKACEStatsResult)(BOOL, double, NSInteger, NSInteger, NSString *);
+
+static void YTKACEFetchStatsURL(NSURL *url, YTKACEStatsResult done) {
+    if (url == nil) {
+        done(NO, 0, 0, 0, nil);
+        return;
+    }
+    static NSURLSession *session = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        config.timeoutIntervalForRequest = 10.0;
+        config.timeoutIntervalForResource = 15.0;
+        session = [NSURLSession sessionWithConfiguration:config];
+    });
+
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"GET";
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    [request setValue:@"YTKACE/1.2.5 (iOS)" forHTTPHeaderField:@"User-Agent"];
+
+    NSURLSessionDataTask *task = [session dataTaskWithRequest:request
+        completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class]
+            ? (NSHTTPURLResponse *)response : nil;
+        if (error == nil && http.statusCode == 200 && data.length > 0 && data.length < 1024 * 1024) {
+            id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if ([json isKindOfClass:NSDictionary.class]) {
+                NSDictionary *dict = (NSDictionary *)json;
+                double minutes = 0.0;
+                if ([dict[@"minutesSaved"] respondsToSelector:@selector(doubleValue)]) {
+                    minutes = [dict[@"minutesSaved"] doubleValue];
+                } else if ([dict[@"timeSaved"] respondsToSelector:@selector(doubleValue)]) {
+                    minutes = [dict[@"timeSaved"] doubleValue];
+                } else if ([dict[@"overallStats"] isKindOfClass:NSDictionary.class] &&
+                           [dict[@"overallStats"][@"minutesSaved"] respondsToSelector:@selector(doubleValue)]) {
+                    minutes = [dict[@"overallStats"][@"minutesSaved"] doubleValue];
+                }
+
+                NSInteger viewCount = 0;
+                if ([dict[@"viewCount"] respondsToSelector:@selector(integerValue)]) {
+                    viewCount = [dict[@"viewCount"] integerValue];
+                } else if ([dict[@"views"] respondsToSelector:@selector(integerValue)]) {
+                    viewCount = [dict[@"views"] integerValue];
+                }
+
+                NSInteger segmentCount = 0;
+                if ([dict[@"segmentCount"] respondsToSelector:@selector(integerValue)]) {
+                    segmentCount = [dict[@"segmentCount"] integerValue];
+                } else if ([dict[@"overallStats"] isKindOfClass:NSDictionary.class] &&
+                           [dict[@"overallStats"][@"segmentCount"] respondsToSelector:@selector(integerValue)]) {
+                    segmentCount = [dict[@"overallStats"][@"segmentCount"] integerValue];
+                }
+
+                NSString *userName = [dict[@"userName"] isKindOfClass:NSString.class]
+                    ? dict[@"userName"] : nil;
+                done(isfinite(minutes * 60.0) && minutes >= 0 && viewCount >= 0 && segmentCount >= 0,
+                     minutes * 60.0, viewCount, segmentCount, userName);
+                return;
+            }
+        }
+        done(NO, 0, 0, 0, nil);
+    }];
+    [task resume];
+}
+
+// Try the original and historical trailing-space IDs sequentially. A function
+// keeps retries independent of the lifetime of a weak recursive block.
+static void YTKACEFetchStatsCandidate(NSArray<NSString *> *candidates, NSUInteger idx,
+                                      BOOL hadResponse, YTKACEStatsResult finish) {
+    if (idx >= candidates.count) {
+        finish(hadResponse, 0, 0, 0, nil);
+        return;
+    }
+    NSString *pubID = YTKACESponsorComputePublicUserID(candidates[idx]);
+    if (pubID.length == 0) {
+        YTKACEFetchStatsCandidate(candidates, idx + 1, hadResponse, finish);
+        return;
+    }
+    static NSString * const kValuesQuery = @"&values=%5B%22userName%22%2C%22viewCount%22%2C%22minutesSaved%22%2C%22vip%22%2C%22permissions%22%2C%22segmentCount%22%5D";
+    NSString *primaryUrlString = [NSString stringWithFormat:@"https://sponsor.ajay.app/api/userInfo?publicUserID=%@%@", pubID, kValuesQuery];
+    NSURL *primaryURL = [NSURL URLWithString:primaryUrlString];
+
+    YTKACEFetchStatsURL(primaryURL, ^(BOOL ok, double seconds, NSInteger views, NSInteger count, NSString *name) {
+        if (ok && (count || views || seconds > 0 || name.length)) {
+            finish(YES, seconds, views, count, name);
+            return;
+        }
+        YTKACEFetchStatsCandidate(candidates, idx + 1, hadResponse || ok, finish);
+    });
+}
+
 void YTKACESponsorFetchUserInfo(void (^completion)(BOOL success, double othersTimeSaved, NSInteger othersSkips, NSInteger submissions)) {
     NSString *rawUserID = YTKACESponsorUserID();
     if (rawUserID.length == 0) {
@@ -805,85 +894,6 @@ void YTKACESponsorFetchUserInfo(void (^completion)(BOOL success, double othersTi
         return;
     }
 
-    void (^fetchURL)(NSURL *url, void (^done)(BOOL ok, double seconds, NSInteger viewCount, NSInteger segmentCount, NSString *userName)) =
-        ^(NSURL *url, void (^done)(BOOL ok, double seconds, NSInteger viewCount, NSInteger segmentCount, NSString *userName)) {
-        static NSURLSession *session = nil;
-        static dispatch_once_t onceToken;
-        dispatch_once(&onceToken, ^{
-            NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-            config.timeoutIntervalForRequest = 10.0;
-            config.timeoutIntervalForResource = 15.0;
-            session = [NSURLSession sessionWithConfiguration:config];
-        });
-
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-        request.HTTPMethod = @"GET";
-        [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-        [request setValue:@"YTKACE/1.1.1 (iOS)" forHTTPHeaderField:@"User-Agent"];
-
-        NSURLSessionDataTask *task = [session dataTaskWithRequest:request
-            completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            NSHTTPURLResponse *http = [response isKindOfClass:NSHTTPURLResponse.class]
-                ? (NSHTTPURLResponse *)response : nil;
-            if (error == nil && http.statusCode == 200 && data.length > 0 && data.length < 1024 * 1024) {
-                id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                if ([json isKindOfClass:NSDictionary.class]) {
-                    NSDictionary *dict = (NSDictionary *)json;
-                    double minutes = 0.0;
-                    if ([dict[@"minutesSaved"] respondsToSelector:@selector(doubleValue)]) {
-                        minutes = [dict[@"minutesSaved"] doubleValue];
-                    } else if ([dict[@"timeSaved"] respondsToSelector:@selector(doubleValue)]) {
-                        minutes = [dict[@"timeSaved"] doubleValue];
-                    } else if ([dict[@"overallStats"] isKindOfClass:NSDictionary.class] &&
-                               [dict[@"overallStats"][@"minutesSaved"] respondsToSelector:@selector(doubleValue)]) {
-                        minutes = [dict[@"overallStats"][@"minutesSaved"] doubleValue];
-                    }
-
-                    NSInteger viewCount = 0;
-                    if ([dict[@"viewCount"] respondsToSelector:@selector(integerValue)]) {
-                        viewCount = [dict[@"viewCount"] integerValue];
-                    } else if ([dict[@"views"] respondsToSelector:@selector(integerValue)]) {
-                        viewCount = [dict[@"views"] integerValue];
-                    }
-
-                    NSInteger segmentCount = 0;
-                    if ([dict[@"segmentCount"] respondsToSelector:@selector(integerValue)]) {
-                        segmentCount = [dict[@"segmentCount"] integerValue];
-                    } else if ([dict[@"overallStats"] isKindOfClass:NSDictionary.class] &&
-                               [dict[@"overallStats"][@"segmentCount"] respondsToSelector:@selector(integerValue)]) {
-                        segmentCount = [dict[@"overallStats"][@"segmentCount"] integerValue];
-                    }
-
-                    NSString *userName = [dict[@"userName"] isKindOfClass:NSString.class]
-                        ? dict[@"userName"] : nil;
-                    done(YES, minutes * 60.0, viewCount, segmentCount, userName);
-                    return;
-                }
-            }
-            done(NO, 0, 0, 0, nil);
-        }];
-        [task resume];
-    };
-
-    void (^applyAndComplete)(BOOL success, double seconds, NSInteger viewCount, NSInteger segmentCount, NSString *userName) =
-        ^(BOOL success, double seconds, NSInteger viewCount, NSInteger segmentCount, NSString *userName) {
-        if (success) {
-            YTKACESetPreferenceObject(YTKACESponsorOthersTimeSavedKey, @(seconds));
-            YTKACESetPreferenceObject(YTKACESponsorOthersSkipsCountKey, @(viewCount));
-            YTKACESetPreferenceObject(YTKACESponsorSubmissionsCountKey, @(segmentCount));
-            if (userName.length > 0) {
-                YTKACESetPreferenceObject(YTKACESponsorUserNameKey, userName);
-            }
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(YES, seconds, viewCount, segmentCount);
-            });
-        } else {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (completion) completion(NO, YTKACESponsorOthersTimeSaved(), YTKACESponsorOthersSkipsCount(), YTKACESponsorSubmissionsCount());
-            });
-        }
-    };
-
     // Build candidate list to query:
     // Candidate 1: cleanUserID as-is
     // Candidate 2: if cleanUserID has trailing space, try without; if it does not, try with trailing space
@@ -895,80 +905,33 @@ void YTKACESponsorFetchUserInfo(void (^completion)(BOOL success, double othersTi
         [candidates addObject:[cleanUserID stringByAppendingString:@" "]];
     }
 
-    __block BOOL anyNetworkSuccess = NO;
-    // Weak so the recursive block does not retain itself and leak `completion`;
-    // pending network callbacks keep it alive through their strong capture of `testNext`.
-    __weak __block void (^weakTestCandidate)(NSUInteger idx) = nil;
-    void (^testCandidateAtIndex)(NSUInteger idx) = ^(NSUInteger idx) {
-        void (^testNext)(NSUInteger idx) = weakTestCandidate;
-        if (idx >= candidates.count) {
-            if (anyNetworkSuccess) {
-                applyAndComplete(YES, 0.0, 0, 0, nil);
-            } else {
-                applyAndComplete(NO, 0.0, 0, 0, nil);
-            }
-            return;
-        }
-
-        NSString *cand = candidates[idx];
-        NSString *pubID = YTKACESponsorComputePublicUserID(cand);
-        if (pubID.length == 0) {
-            testNext(idx + 1);
-            return;
-        }
-
-        static NSString * const kValuesQuery = @"&values=%5B%22userName%22%2C%22viewCount%22%2C%22minutesSaved%22%2C%22vip%22%2C%22permissions%22%2C%22segmentCount%22%5D";
-        NSString *primaryUrlString = [NSString stringWithFormat:@"https://sponsor.ajay.app/api/userInfo?publicUserID=%@%@", pubID, kValuesQuery];
-        NSURL *primaryURL = [NSURL URLWithString:primaryUrlString];
-
-        fetchURL(primaryURL, ^(BOOL ok, double seconds, NSInteger viewCount, NSInteger segmentCount, NSString *userName) {
-            if (ok) {
-                anyNetworkSuccess = YES;
-                if (segmentCount > 0 || seconds > 0 || viewCount > 0) {
-                    if (![cand isEqualToString:cleanUserID]) {
-                        YTKACESetPreferenceObject(YTKACESponsorUserIDKey, cand);
-                    }
-                    applyAndComplete(YES, seconds, viewCount, segmentCount, userName);
-                    return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        YTKACEFetchStatsCandidate(candidates, 0, NO, ^(BOOL ok, double seconds, NSInteger views, NSInteger count, NSString *name) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                // Never let a late response overwrite a reset or imported account.
+                id current = YTKACEPreferenceObject(YTKACESponsorUserIDKey);
+                BOOL valid = ok && [rawUserID isEqual:current];
+                if (valid) {
+                    YTKACEStoreCachedValue(YTKACESponsorOthersTimeSavedKey, @(seconds));
+                    YTKACEStoreCachedValue(YTKACESponsorOthersSkipsCountKey, @(views));
+                    YTKACEStoreCachedValue(YTKACESponsorSubmissionsCountKey, @(count));
+                    if (name.length) YTKACEStoreCachedValue(YTKACESponsorUserNameKey, name);
                 }
-            }
-
-            // Fallback: try ?userID= with cand
-            if (cand.length != 64) {
-                NSMutableCharacterSet *allowed = [[NSCharacterSet URLQueryAllowedCharacterSet] mutableCopy];
-                [allowed removeCharactersInString:@"+&=?# "];
-                NSString *escapedID = [cand stringByAddingPercentEncodingWithAllowedCharacters:allowed];
-                NSString *fbUrlString = [NSString stringWithFormat:@"https://sponsor.ajay.app/api/userInfo?userID=%@%@", escapedID ?: cand, kValuesQuery];
-                NSURL *fbURL = [NSURL URLWithString:fbUrlString];
-                if (fbURL != nil) {
-                    fetchURL(fbURL, ^(BOOL fbOk, double fbSeconds, NSInteger fbViews, NSInteger fbSubs, NSString *fbUser) {
-                        if (fbOk) {
-                            anyNetworkSuccess = YES;
-                            if (fbSubs > 0 || fbSeconds > 0 || fbViews > 0) {
-                                if (![cand isEqualToString:cleanUserID]) {
-                                    YTKACESetPreferenceObject(YTKACESponsorUserIDKey, cand);
-                                }
-                                applyAndComplete(YES, fbSeconds, fbViews, fbSubs, fbUser);
-                                return;
-                            }
-                        }
-                        testNext(idx + 1);
-                    });
-                    return;
-                }
-            }
-
-            testNext(idx + 1);
+                if (completion) completion(valid, YTKACESponsorOthersTimeSaved(),
+                    YTKACESponsorOthersSkipsCount(), YTKACESponsorSubmissionsCount());
+            });
         });
-    };
-    weakTestCandidate = testCandidateAtIndex;
-    testCandidateAtIndex(0);
+    });
 }
 
 NSArray<NSString *> *YTKACESponsorWhitelistedChannels(void) {
     id val = YTKACEPreferenceObject(YTKACESponsorChannelWhitelistKey);
     if ([val isKindOfClass:NSArray.class]) {
-        return (NSArray<NSString *> *)val;
+        NSMutableArray<NSString *> *channels = [NSMutableArray array];
+        for (id channel in val) {
+            if ([channel isKindOfClass:NSString.class] && [channel length]) [channels addObject:channel];
+        }
+        return [channels copy];
     }
     return @[];
 }
