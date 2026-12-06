@@ -7,6 +7,7 @@
 #import <objc/runtime.h>
 #import <stdlib.h>
 
+static IMP OriginalSetHeaderLogoView;
 static IMP OriginalHeaderLogoLayout;
 static IMP OriginalLogoViewLayout;
 static IMP OriginalHeaderLogoSetHidden;
@@ -430,6 +431,14 @@ void YTKACEApplyRightNavigationVisibility(UIView *view) {
     YTKACEApplyNavigationTree(view);
 }
 
+// 21.47.6 assigns a generic view through the logo controller.
+static void YTKACESetHeaderLogoView(id receiver, SEL selector, id view) {
+    ((void (*)(id, SEL, id))OriginalSetHeaderLogoView)(receiver, selector, view);
+    if ([view isKindOfClass:UIView.class]) {
+        YTKACESetNavigationHidden(view, YTKACEFeatureEnabled(@"YTKACE.Preference.Navigation.LogoHidden"));
+    }
+}
+
 static void YTKACEHeaderLogoLayout(UIView *receiver, SEL selector) {
     if (OriginalHeaderLogoLayout != NULL) {
         ((void (*)(id, SEL))OriginalHeaderLogoLayout)(receiver, selector);
@@ -684,6 +693,8 @@ static void YTKACEYTImageViewLayout(UIView *receiver, SEL selector) {
 
 void YTKACEInstallNavigationVisibilityHooks(void) {
     YTKACEInstallNavigationMethodHooks();
+    YTKACEInstallInstanceHook(@"YTHeaderLogoControllerImpl", @"setLogoView:",
+                              (IMP)YTKACESetHeaderLogoView, &OriginalSetHeaderLogoView);
     YTKACEInstallInstanceHook(@"YTHeaderLogoView",
                               @"layoutSubviews",
                               (IMP)YTKACEHeaderLogoLayout,

@@ -62,6 +62,10 @@ static void YTKACEFinishStartup(UIViewController *receiver) {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(delegate, forceSelector, NO);
         return;
     }
+    if ([receiver respondsToSelector:forceSelector]) {
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(receiver, forceSelector, NO);
+        return;
+    }
     [receiver dismissViewControllerAnimated:NO completion:nil];
 }
 
@@ -106,8 +110,10 @@ void YTKACEInstallStartupHooks(void) {
 
     for (NSString *className in @[
         @"YTStartupAnimationViewController",
+        @"YTRiveStartupAnimationViewControllerV2",
         @"YTRiveStartupAnimationViewController"
     ]) {
+        if (NSClassFromString(className) == Nil) continue;
         YTKACEInstallStartupHook(className, @"viewDidLoad",
                                  (IMP)YTKACEStartupViewDidLoad);
         YTKACEInstallStartupHook(className, @"viewDidAppear:",

@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 import json
 import re
 
@@ -197,6 +198,25 @@ def format_others_time_saved(total_sec: float, skips: int, subs: int, lang: str 
     seg_label = "segment" if skips == 1 else "segments"
     min_label = "minute" if abs(minutes - 1.0) < 0.05 else "minutes"
     return f"You have saved people from {skips} {seg_label} ( {time_str} {min_label} of their lives )"
+
+class SponsorSettingsPrivacyTests(unittest.TestCase):
+    tweak = Path(__file__).resolve().parents[1] / "Tweak"
+
+    def test_stats_requests_use_only_public_id(self):
+        source = (self.tweak / "Features/SponsorBlock/SponsorPreferences.mm").read_text(encoding="utf8")
+        queries = re.findall(r'/api/userInfo\?([^"]+)', source)
+        self.assertTrue(queries)
+        for query in queries:
+            self.assertTrue(query.startswith("publicUserID="))
+            self.assertNotIn("&userID=", query)
+
+    def test_table_rendering_does_not_create_credentials(self):
+        source = (self.tweak / "Settings/YTKACESettingsPages.mm").read_text(encoding="utf8")
+        controller = source.split("@implementation YTKACEOptionsController", 1)[1]
+        cells = controller.split("cellForRowAtIndexPath:", 1)[1].split("\n}", 1)[0]
+        self.assertNotIn("YTKACESponsorUserID()", cells)
+        self.assertNotIn("YTKACESponsorFetchUserInfo(", cells)
+
 
 class SponsorPreferencesTests(unittest.TestCase):
     def test_preserves_uppercase_in_uuid(self):

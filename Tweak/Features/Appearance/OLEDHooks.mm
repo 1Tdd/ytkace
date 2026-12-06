@@ -21,19 +21,19 @@ static IMP YTKACEOLEDImplementation(NSValue *value) {
     return implementation;
 }
 
-static NSString *YTKACEOLEDOriginalKey(id receiver, SEL selector) {
-    BOOL classMethod = object_isClass(receiver);
-    Class cls = classMethod ? receiver : [receiver class];
-    return [NSString stringWithFormat:@"%@|%@|%@",
-            classMethod ? @"+" : @"-",
-            NSStringFromClass(cls),
-            NSStringFromSelector(selector)];
-}
-
 static UIColor *YTKACEOLEDColor(id receiver, SEL selector) {
-    IMP original = YTKACEOLEDImplementation(
-        YTKACEOLEDOriginals[YTKACEOLEDOriginalKey(receiver, selector)]
-    );
+    BOOL classMethod = object_isClass(receiver);
+    IMP original = NULL;
+    // Subclasses can inherit a hooked palette method without overriding it.
+    for (Class cls = classMethod ? (Class)receiver : [receiver class]; cls; cls = class_getSuperclass(cls)) {
+        NSString *key = [NSString stringWithFormat:@"%@|%@|%@", classMethod ? @"+" : @"-",
+                         NSStringFromClass(cls), NSStringFromSelector(selector)];
+        NSValue *value = YTKACEOLEDOriginals[key];
+        if (value != nil) {
+            original = YTKACEOLEDImplementation(value);
+            break;
+        }
+    }
     UIColor *base = original == NULL
         ? nil
         : ((id (*)(id, SEL))original)(receiver, selector);
@@ -234,6 +234,7 @@ void YTKACEInstallOLEDHooks(void) {
         @"brandBackgroundPrimary",
         @"brandBackgroundSecondary",
         @"brandBackgroundSolid",
+        @"surfaceContainer",
         @"brandSurfaceContainer",
         @"brandSurfaceContainerHigh",
         @"brandSurfaceContainerHighest",
@@ -246,9 +247,11 @@ void YTKACEInstallOLEDHooks(void) {
         @"dialogBackgroundColor",
         @"elevatedBackgroundColor"
     ];
+    Class palette = NSClassFromString(@"YTCommonColorPalette");
     for (NSString *selector in paletteSelectors) {
-        YTKACEInstallColorHook(@"YTCommonColorPalette", selector, NO);
-        YTKACEInstallColorHook(@"YTCommonColorPalette", selector, YES);
+        SEL sel = NSSelectorFromString(selector);
+        if (class_getInstanceMethod(palette, sel)) YTKACEInstallColorHook(@"YTCommonColorPalette", selector, NO);
+        if (class_getClassMethod(palette, sel)) YTKACEInstallColorHook(@"YTCommonColorPalette", selector, YES);
     }
 
     YTKACEInstallInstanceHook(@"YTActionSheetDialogViewController",
