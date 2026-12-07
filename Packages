@@ -1,0 +1,120 @@
+Package: com.1tdd.ytkace
+Version: 1.2.4
+Architecture: iphoneos-arm64
+Maintainer: 1Tdd
+Installed-Size: 9696
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
+Conflicts: com.itzzace.ytkace
+Replaces: com.itzzace.ytkace
+Filename: debs/com.1tdd.ytkace_1.2.4_rootless.deb
+Size: 3080782
+MD5sum: 1e50daea3126aff952d32ef60ec6d9e8
+SHA1: 167ea5f673fa0e66da9107585fb5fd7969760746
+SHA256: 1468070a2f054080396d8d0114b0e1c9bdce7fcf710df7e2a6ca9df97c7444d0
+Section: Tweaks
+Homepage: https://github.com/1Tdd/ytkace
+Description: Open-source YouTube enhancement with downloads, SponsorBlock, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTKACE
+
+Package: com.1tdd.ytkace
+Version: 1.2.4
+Architecture: iphoneos-arm64e
+Maintainer: 1Tdd
+Installed-Size: 9696
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
+Conflicts: com.itzzace.ytkace
+Replaces: com.itzzace.ytkace
+Filename: debs/com.1tdd.ytkace_1.2.4_roothide.deb
+Size: 3081012
+MD5sum: f3b3672c16ee2fed350daa9a26e6ba72
+SHA1: 6cda2da39154ec4dddc982456c38529d46730bb1
+SHA256: 37fbd73ddbeb47afc2b912ddceb6dbeeb0c9bb0f182bbbf4e1a154e62d8f488e
+Section: Tweaks
+Homepage: https://github.com/1Tdd/ytkace
+Description: Open-source YouTube enhancement with downloads, SponsorBlock, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTKACE
+
+Package: com.1tdd.ytkace
+Version: 1.2.6
+Architecture: iphoneos-arm64
+Maintainer: 1Tdd
+Installed-Size: 10100
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
+Conflicts: com.itzzace.ytkace
+Replaces: com.itzzace.ytkace
+Filename: debs/com.1tdd.ytkace_1.2.6_rootless.deb
+Size: 3174182
+MD5sum: 55a25a309bb65a2a95e37c27fb722321
+SHA1: d91aecf990f875278c34bdc3a185dad8770b6307
+SHA256: 279070d3d0f016a3f700ebbc189ee6862044f6ce6358f4630f93b51d837173aa
+Section: Tweaks
+Homepage: https://github.com/1Tdd/ytkace
+Description: Open-source YouTube enhancement with downloads, SponsorBlock, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTKACE
+
+Package: com.1tdd.ytkace
+Version: 1.2.6
+Architecture: iphoneos-arm64e
+Maintainer: 1Tdd
+Installed-Size: 10100
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
+Conflicts: com.itzzace.ytkace
+Replaces: com.itzzace.ytkace
+Filename: debs/com.1tdd.ytkace_1.2.6_roothide.deb
+Size: 3174502
+MD5sum: aad8828c60dfc5290eae91aab38db6d4
+SHA1: 2484fb0e4017b9b5665d5010041af8456a81f39e
+SHA256: 71bf7d25b8c9aa1c14ab33057271f6f49b99ce6bf81a3665cac230235d76f1d4
+Section: Tweaks
+Homepage: https://github.com/1Tdd/ytkace
+Description: Open-source YouTube enhancement with downloads, SponsorBlock, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTKACE
+
+Package: com.1tdd.ytkace
+Version: 1.2.7
+Architecture: iphoneos-arm64
+Maintainer: 1Tdd
+Installed-Size: 10100
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
+Conflicts: com.itzzace.ytkace
+Replaces: com.itzzace.ytkace
+Filename: debs/com.1tdd.ytkace_1.2.7_rootless.deb
+Size: 3175060
+MD5sum: 8cc8b27ca0f772ac3fb57d15d1201d07
+SHA1: 17b70ae539269a1fb365cf518c8226b87723e5e4
+SHA256: b848328e2a17603071ca2e9b39b8218e3225e926e14429dc8c394eda89c39b82
+Section: Tweaks
+Homepage: https://github.com/1Tdd/ytkace
+Description: Open-source YouTube enhancement with downloads, SponsorBlock, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTKACE
+
+Package: com.1tdd.ytkace
+Version: 1.2.7
+Architecture: iphoneos-arm64e
+Maintainer: 1Tdd
+Installed-Size: 10100
+Depends: mobilesubstrate | ellekit, firmware (>= 15.0)
+Conflicts: com.itzzace.ytkace
+Replaces: com.itzzace.ytkace
+Filename: debs/com.1tdd.ytkace_1.2.7_roothide.deb
+Size: 3175234
+MD5sum: f1a7f2e159b08e865781a125e38ad8c5
+SHA1: 9a0a5f3434b2b0e82a10f7c9818d520e8fe8bfce
+SHA256: 8eb7820c77dfecc40b0ae227068543552cfe903cb840ce6434b9c3949cb964b5
+Section: Tweaks
+Homepage: https://github.com/1Tdd/ytkace
+Description: Open-source YouTube enhancement with downloads, SponsorBlock, background playback and interface controls
+Tag: role::enduser
+Author: itzzace
+Name: YTKACE
+
