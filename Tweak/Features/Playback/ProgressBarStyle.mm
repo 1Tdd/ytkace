@@ -340,6 +340,8 @@ static void YTKACESetDotColorV2(id receiver, SEL selector, id color) {
 static IMP OriginalModularBarLayout;
 static IMP OriginalDrawProgressRectWithColor;
 static IMP OriginalShouldApplyGradient;
+static IMP OriginalRectangleGradient;
+static IMP OriginalRectangleFill;
 static IMP OriginalChapterDrawRect;
 static IMP OriginalDrawProgressRect;
 static IMP OriginalSegmentedLayout;
@@ -433,14 +435,25 @@ static BOOL YTKACEDrawGradientInRect(id receiver, CGRect rect) {
     return YES;
 }
 
-static void YTKACEDrawProgressRectWithColor(id receiver, SEL selector,
-                                            CGRect rect, id color) {
+static void YTKACEDrawPlayedFill(id receiver, SEL selector, CGRect rect, id color, IMP original) {
     if (YTKACEDrawGradientInRect(receiver, rect)) return;
     id replacement = YTKACEProgressStyle() != 0 ? YTKACEMainColor() : color;
-    if (OriginalDrawProgressRectWithColor != NULL) {
-        ((void (*)(id, SEL, CGRect, id))OriginalDrawProgressRectWithColor)(
-            receiver, selector, rect, replacement);
-    }
+    if (original) ((void (*)(id, SEL, CGRect, id))original)(receiver, selector, rect, replacement);
+}
+
+static void YTKACEDrawProgressRectWithColor(id receiver, SEL selector, CGRect rect, id color) {
+    YTKACEDrawPlayedFill(receiver, selector, rect, color, OriginalDrawProgressRectWithColor);
+}
+
+// The side-masked variant is a separate class, not a subclass of the progress
+// decoration. It draws the played rect directly without drawProgressRect:.
+static void YTKACEDrawRectangleFill(id receiver, SEL selector, CGRect rect, id color) {
+    YTKACEDrawPlayedFill(receiver, selector, rect, color, OriginalRectangleFill);
+}
+
+static BOOL YTKACERectangleGradient(id receiver, SEL selector) {
+    return YTKACEProgressStyle() == 0 && OriginalRectangleGradient &&
+        ((BOOL (*)(id, SEL))OriginalRectangleGradient)(receiver, selector);
 }
 
 // The native brand gradient bypasses drawProgressRect:withColor: entirely.
@@ -835,6 +848,10 @@ static BOOL YTKACEInstallProgressHookSet(void) {
          (IMP)YTKACEDrawProgressRectWithColor, &OriginalDrawProgressRectWithColor},
         {"YTPlayerBarProgressDecorationView", "shouldApplyGradientColor",
          (IMP)YTKACEShouldApplyGradient, &OriginalShouldApplyGradient},
+        {"YTPlayerBarRectangleDecorationView", "drawProgressRect:withColor:",
+         (IMP)YTKACEDrawRectangleFill, &OriginalRectangleFill},
+        {"YTPlayerBarRectangleDecorationView", "shouldApplyGradientColor",
+         (IMP)YTKACERectangleGradient, &OriginalRectangleGradient},
         {"YTPlayerBarSegmentView", "drawRect:",
          (IMP)YTKACEChapterDrawRect, &OriginalChapterDrawRect},
         {"YTPlayerBarScrubberDotDecorationViewV1", "layoutSubviews",
