@@ -46,10 +46,12 @@ static NSUInteger YTKACEProgressGeneration = 0;
 static NSUInteger YTKACECachedGeneration = NSUIntegerMax;
 
 static void YTKACERelayoutBars(UIView *view, NSUInteger depth) {
-    if (view == nil || depth > 14) return;
+    if (view == nil || depth > 64) return;
     NSString *name = NSStringFromClass(view.class);
     if ([name containsString:@"PlayerBar"] ||
         [name containsString:@"MiniplayerProgressBar"] ||
+        [name isEqualToString:@"YTProgressView"] ||
+        [name isEqualToString:@"YTKACESegmentMarksView"] ||
         [name isEqualToString:@"YTBrandGradientView"] ||
         [name isEqualToString:@"YTGridVideoCell"]) {
         [view setNeedsLayout];
@@ -71,12 +73,19 @@ static void YTKACEProgressSyncGeneration(void) {
             NSString *key = note.userInfo[@"key"];
             if (![key hasPrefix:@"YTKACE.Preference.Progress."]) return;
             YTKACEProgressGeneration++;
-            for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-                if (![scene isKindOfClass:UIWindowScene.class]) continue;
-                for (UIWindow *window in ((UIWindowScene *)scene).windows) {
-                    YTKACERelayoutBars(window, 0);
+            // Color and style can both change during one picker event.
+            static BOOL scheduled = NO;
+            if (scheduled) return;
+            scheduled = YES;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                scheduled = NO;
+                for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+                    if (![scene isKindOfClass:UIWindowScene.class]) continue;
+                    for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+                        YTKACERelayoutBars(window, 0);
+                    }
                 }
-            }
+            });
         }];
     });
     if (YTKACECachedGeneration == YTKACEProgressGeneration) return;
@@ -110,10 +119,14 @@ static UIColor *YTKACEMainColor(void) {
     return YTKACEStoredColor(YTKACEProgressMainColorKey, UIColor.systemRedColor);
 }
 
+static UIColor *YTKACEHighlightDefault(void) {
+    return [UIColor colorWithRed:142.0 / 255.0 green:142.0 / 255.0 blue:1.0 alpha:1.0];
+}
+
 static UIColor *YTKACEPlayedColor(void) {
     UIColor *main = YTKACEMainColor();
     if (YTKACEProgressStyle() != 2) return main;
-    UIColor *highlight = YTKACEStoredColor(YTKACEProgressGradientColorKey, main);
+    UIColor *highlight = YTKACEStoredColor(YTKACEProgressGradientColorKey, YTKACEHighlightDefault());
     static UIImage *cached = nil;
     static NSString *cachedKey = nil;
     NSString *key = [NSString stringWithFormat:@"%@|%@", main, highlight];
@@ -139,7 +152,7 @@ static UIColor *YTKACEPlayedColor(void) {
 
 static UIImage *YTKACEGradientStrip(CGFloat width, CGFloat height) {
     UIColor *main = YTKACEMainColor();
-    UIColor *highlight = YTKACEStoredColor(YTKACEProgressGradientColorKey, main);
+    UIColor *highlight = YTKACEStoredColor(YTKACEProgressGradientColorKey, YTKACEHighlightDefault());
     NSString *stripKey = [NSString stringWithFormat:@"%.0f|%.0f|%@|%@",
                           width, height, main, highlight];
     UIImage *cachedStrip = YTKACEStripCache[stripKey];
@@ -176,7 +189,7 @@ UIImage *YTKACEProgressFillImage(CGFloat width, CGFloat height) {
         end = start;
     } else if (style == 2) {
         start = YTKACEMainColor();
-        end = YTKACEStoredColor(YTKACEProgressGradientColorKey, start);
+        end = YTKACEStoredColor(YTKACEProgressGradientColorKey, YTKACEHighlightDefault());
     } else {
         start = [UIColor colorWithRed:1.0 green:0.0 blue:0.0 alpha:1.0];
         end = [UIColor colorWithRed:1.0 green:0.29 blue:0.16 alpha:1.0];
@@ -326,10 +339,9 @@ static void YTKACESetDotColorV2(id receiver, SEL selector, id color) {
 
 static IMP OriginalModularBarLayout;
 static IMP OriginalDrawProgressRectWithColor;
-static IMP OriginalDecorationDrawRect;
+static IMP OriginalShouldApplyGradient;
+static IMP OriginalChapterDrawRect;
 static IMP OriginalDrawProgressRect;
-static IMP OriginalDrawRectDecorationProgress;
-static IMP OriginalDrawRectDecoration;
 static IMP OriginalSegmentedLayout;
 
 static UIImage *YTKACEThumbBarImage(CGFloat width, CGFloat height,
@@ -386,10 +398,6 @@ static void YTKACEModularBarLayout(UIView *receiver, SEL selector) {
     while (node != nil) {
         if ([NSStringFromClass(node.class)
                 isEqualToString:@"YTInlinePlayerBarContainerView"]) {
-            SEL setter = NSSelectorFromString(@"setPlayedProgressBarColor:");
-            if ([node respondsToSelector:setter]) {
-                ((void (*)(id, SEL, id))objc_msgSend)(node, setter, YTKACEPlayedColor());
-            }
             YTKACEPaintLayers(node.layer, YTKACEPlayedColor(), YTKACEScrubberColor(), 0);
             break;
         }
@@ -435,21 +443,48 @@ static void YTKACEDrawProgressRectWithColor(id receiver, SEL selector,
     }
 }
 
-static void YTKACEForceBarColor(id receiver) {
-    if (YTKACEProgressStyle() == 0) return;
-    SEL setter = NSSelectorFromString(@"setPlayedProgressBarColor:");
-    if (![receiver respondsToSelector:setter]) return;
-    UIColor *colour = YTKACEPlayedColorForView(receiver);
-    if (CGColorGetPattern(colour.CGColor) != NULL) {
-        colour = YTKACEMainColor();
-    }
-    ((void (*)(id, SEL, id))objc_msgSend)(receiver, setter, colour);
+// The native brand gradient bypasses drawProgressRect:withColor: entirely.
+// Leave YouTube in charge of clipping, buffering and unplayed portions.
+static BOOL YTKACEShouldApplyGradient(id receiver, SEL selector) {
+    if (YTKACEProgressStyle() != 0) return NO;
+    return OriginalShouldApplyGradient &&
+        ((BOOL (*)(id, SEL))OriginalShouldApplyGradient)(receiver, selector);
 }
 
-static void YTKACEDecorationDrawRect(id receiver, SEL selector, CGRect rect) {
-    YTKACEForceBarColor(receiver);
-    if (OriginalDecorationDrawRect != NULL) {
-        ((void (*)(id, SEL, CGRect))OriginalDecorationDrawRect)(receiver, selector, rect);
+// Chapter bars use their own backing colors directly in drawRect:. Temporarily
+// override just the played portions so switching to Default restores the originals.
+@protocol YTKACEChapterColors
+@property(nonatomic, strong) UIColor *progressBarColor;
+@property(nonatomic, strong) UIColor *highlightedChapterPlayingProgressColor;
+@property(nonatomic, strong) UIColor *userIsScrubbingProgressBarColor;
+@end
+
+static void YTKACEChapterDrawRect(UIView *view, SEL selector, CGRect rect) {
+    auto draw = (void (*)(id, SEL, CGRect))OriginalChapterDrawRect;
+    if (YTKACEProgressStyle() == 0 ||
+        ![view respondsToSelector:@selector(progressBarColor)] ||
+        ![view respondsToSelector:@selector(setProgressBarColor:)] ||
+        ![view respondsToSelector:@selector(highlightedChapterPlayingProgressColor)] ||
+        ![view respondsToSelector:@selector(setHighlightedChapterPlayingProgressColor:)] ||
+        ![view respondsToSelector:@selector(userIsScrubbingProgressBarColor)] ||
+        ![view respondsToSelector:@selector(setUserIsScrubbingProgressBarColor:)]) {
+        draw(view, selector, rect);
+        return;
+    }
+    id<YTKACEChapterColors> segment = (id<YTKACEChapterColors>)view;
+    UIColor *played = segment.progressBarColor;
+    UIColor *highlighted = segment.highlightedChapterPlayingProgressColor;
+    UIColor *scrubbing = segment.userIsScrubbingProgressBarColor;
+    UIColor *color = YTKACEPlayedColorForView(view);
+    @try {
+        segment.progressBarColor = color;
+        segment.highlightedChapterPlayingProgressColor = color;
+        segment.userIsScrubbingProgressBarColor = color;
+        draw(view, selector, rect);
+    } @finally {
+        segment.progressBarColor = played;
+        segment.highlightedChapterPlayingProgressColor = highlighted;
+        segment.userIsScrubbingProgressBarColor = scrubbing;
     }
 }
 
@@ -481,24 +516,8 @@ static void YTKACESegmentedLayout(id receiver, SEL selector) {
 
 static void YTKACEDrawProgressRect(id receiver, SEL selector, CGRect rect) {
     if (YTKACEDrawGradientInRect(receiver, rect)) return;
-    YTKACEForceBarColor(receiver);
     if (OriginalDrawProgressRect != NULL) {
         ((void (*)(id, SEL, CGRect))OriginalDrawProgressRect)(receiver, selector, rect);
-    }
-}
-
-static void YTKACEDrawRectDecorationProgress(id receiver, SEL selector, CGRect rect) {
-    YTKACEForceBarColor(receiver);
-    if (OriginalDrawRectDecorationProgress != NULL) {
-        ((void (*)(id, SEL, CGRect))OriginalDrawRectDecorationProgress)(
-            receiver, selector, rect);
-    }
-}
-
-static void YTKACEDrawRectDecoration(id receiver, SEL selector, CGRect rect) {
-    YTKACEForceBarColor(receiver);
-    if (OriginalDrawRectDecoration != NULL) {
-        ((void (*)(id, SEL, CGRect))OriginalDrawRectDecoration)(receiver, selector, rect);
     }
 }
 
@@ -514,7 +533,11 @@ static UIView *YTKACEFindProgressView(UIView *view, NSUInteger depth) {
 
 void YTKACEStyleProgressLayer(CALayer *layer, CGFloat trackWidth) {
     if (layer == nil) return;
-    if (YTKACEProgressStyle() == 0) return;
+    if (YTKACEProgressStyle() == 0) {
+        layer.contents = nil;
+        layer.backgroundColor = UIColor.redColor.CGColor;
+        return;
+    }
     CGFloat width = CGRectGetWidth(layer.bounds);
     CGFloat height = CGRectGetHeight(layer.bounds);
     if (width < 1.0 || height < 1.0) return;
@@ -590,7 +613,7 @@ static UIImage *YTKACEThumbBarImage(CGFloat width, CGFloat height,
         NSString *sliceKey = [NSString stringWithFormat:@"thumb|%.0f|%.0f|%.0f|%@|%@",
                               width, height, trackWidth, YTKACEMainColor(),
                               YTKACEStoredColor(YTKACEProgressGradientColorKey,
-                                                YTKACEMainColor())];
+                                                YTKACEHighlightDefault())];
         UIImage *cachedSlice = YTKACEStripCache[sliceKey];
         if (cachedSlice != nil) return cachedSlice;
         UIImage *full = YTKACEGradientStrip(trackWidth, height);
@@ -682,7 +705,7 @@ static void YTKACEThumbBarApply(id node) {
         ((void (*)(id, SEL, id))objc_msgSend)(
             node, setTint, YTKACEProgressStyle() == 2
                 ? YTKACEStoredColor(YTKACEProgressGradientColorKey,
-                                    YTKACEMainColor())
+                                    YTKACEHighlightDefault())
                 : YTKACEMainColor());
     }
 
@@ -787,7 +810,7 @@ static void YTKACEInlinePostScrubberLayout(UIView *receiver, SEL selector) {
     YTKACETintInlineSliders(receiver, 0);
 }
 
-static NSUInteger YTKACEInstallProgressHookSet(void) {
+static BOOL YTKACEInstallProgressHookSet(void) {
     NSUInteger landed = 0;
     struct { const char *cls; const char *sel; IMP replacement; IMP *storage; } entries[] = {
         {"YTPlayerBarProgressDecorationView", "playedProgressBarColor",
@@ -810,16 +833,14 @@ static NSUInteger YTKACEInstallProgressHookSet(void) {
          (IMP)YTKACEModularBarLayout, &OriginalModularBarLayout},
         {"YTPlayerBarProgressDecorationView", "drawProgressRect:withColor:",
          (IMP)YTKACEDrawProgressRectWithColor, &OriginalDrawProgressRectWithColor},
-        {"YTPlayerBarProgressDecorationView", "drawRect:",
-         (IMP)YTKACEDecorationDrawRect, &OriginalDecorationDrawRect},
+        {"YTPlayerBarProgressDecorationView", "shouldApplyGradientColor",
+         (IMP)YTKACEShouldApplyGradient, &OriginalShouldApplyGradient},
+        {"YTPlayerBarSegmentView", "drawRect:",
+         (IMP)YTKACEChapterDrawRect, &OriginalChapterDrawRect},
         {"YTPlayerBarScrubberDotDecorationViewV1", "layoutSubviews",
          (IMP)YTKACESegmentedLayout, &OriginalSegmentedLayout},
         {"YTPlayerBarProgressDecorationView", "drawProgressRect:",
          (IMP)YTKACEDrawProgressRect, &OriginalDrawProgressRect},
-        {"YTPlayerBarProgressDecorationView", "drawRectangleDecorationWithProgress:",
-         (IMP)YTKACEDrawRectDecorationProgress, &OriginalDrawRectDecorationProgress},
-        {"YTPlayerBarProgressDecorationView", "drawRectangleDecoration:",
-         (IMP)YTKACEDrawRectDecoration, &OriginalDrawRectDecoration},
         {"YTInlineMutedPlaybackScrubberView", "layoutSubviews",
          (IMP)YTKACEInlineScrubberLayout, &OriginalInlineScrubberLayout},
         {"YTInlineMutedPlaybackPostVideoScrubberView", "layoutSubviews",
@@ -832,7 +853,7 @@ static NSUInteger YTKACEInstallProgressHookSet(void) {
                                             entries[i].storage);
         if (ok) landed++;
     }
-    return landed;
+    return landed == sizeof(entries) / sizeof(entries[0]);
 }
 
 static BOOL YTKACECGImageIsRed(CGImageRef bitmap) {
@@ -1043,9 +1064,9 @@ void YTKACEInstallProgressBarHooks(void) {
         (void)container;
     });
     static NSUInteger attempt = 0;
-    NSUInteger landed = YTKACEInstallProgressHookSet();
+    BOOL complete = YTKACEInstallProgressHookSet();
     attempt++;
-    if (landed >= 15 || attempt >= 20) return;
+    if (complete || attempt >= 20) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         YTKACEInstallProgressBarHooks();

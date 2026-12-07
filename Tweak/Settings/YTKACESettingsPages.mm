@@ -1,4 +1,5 @@
 #import "YTKACESettingsPages.h"
+#include "../Features/Playback/ProgressColor.h"
 #import "../UI/OverlayButtonHost.h"
 #import "YTKACESettingsSearch.h"
 #import "../Features/Downloads/SABRDownloader.h"
@@ -298,9 +299,9 @@ static NSDictionary *YTKACEColorDetail(NSString *title, NSString *subtitle, NSSt
 static NSString *YTKACEHexFromColor(UIColor *color) {
     CGFloat red = 0.0, green = 0.0, blue = 0.0, alpha = 0.0;
     if (![color getRed:&red green:&green blue:&blue alpha:&alpha]) return @"#00D400";
-    return [NSString stringWithFormat:@"#%02X%02X%02X",
-            (int)lround(red * 255.0), (int)lround(green * 255.0),
-            (int)lround(blue * 255.0)];
+    // Display P3 colors may convert to extended sRGB outside [0, 1].
+    using YTKACEProgress::rgbByte;
+    return [NSString stringWithFormat:@"#%02X%02X%02X", rgbByte(red), rgbByte(green), rgbByte(blue)];
 }
 
 static UIColor *YTKACEColorFromHex(NSString *hex) {
@@ -623,6 +624,7 @@ NSString *YTKACEPickerSummary(NSString *key,
     NSInteger _pickerMode;
     NSString *_importCategory;
     NSString *_colorKey;
+    NSString *_initialPickerHex;
     NSIndexPath *_colorPath;
     UIView *_backupOverlay;
     UILabel *_backupOverlayLabel;
@@ -1279,6 +1281,7 @@ willDisplayHeaderView:(UIView *)view
             [stored isKindOfClass:NSString.class] ? stored : item[@"fallback"]);
         picker.delegate = self;
         _colorKey = [item[@"key"] copy];
+        _initialPickerHex = YTKACEHexFromColor(picker.selectedColor);
         _colorPath = indexPath;
         [self presentViewController:picker animated:YES completion:nil];
     }
@@ -1370,26 +1373,48 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         }];
 }
 
-- (void)colorPickerViewController:(UIColorPickerViewController *)viewController
-                   didSelectColor:(UIColor *)color
-                     continuously:(BOOL)continuously {
-    (void)continuously;
-    if (_colorKey.length == 0 || color == nil) return;
-    YTKACESetPreferenceObject(_colorKey, YTKACEHexFromColor(color));
-    if (_colorPath != nil) {
+- (void)savePickedColor:(UIColor *)color {
+    if (!_colorKey.length || !color) return;
+    NSString *hex = YTKACEHexFromColor(color);
+    BOOL changedColor = ![hex isEqual:YTKACEPreferenceObject(_colorKey)];
+    if (changedColor) YTKACESetPreferenceObject(_colorKey, hex);
+
+    // A color chosen while Default is selected must become visible immediately.
+    BOOL changedStyle = NO;
+    if ([_colorKey hasPrefix:@"YTKACE.Preference.Progress."]) {
+        NSString *styleKey = @"YTKACE.Preference.Progress.Style";
+        id stored = YTKACEPreferenceObject(styleKey);
+        NSInteger style = [stored respondsToSelector:@selector(integerValue)] ? [stored integerValue] : 0;
+        NSInteger next = YTKACEProgress::styleAfterPick(style,
+            [_colorKey isEqualToString:@"YTKACE.Preference.Progress.HighlightColor"]);
+        if (style != next) {
+            YTKACESetPreferenceObject(styleKey, @(next));
+            changedStyle = YES;
+        }
+    }
+    if (_colorPath == nil || (!changedColor && !changedStyle)) return;
+    if (changedStyle) {
+        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:_colorPath.section]
+                      withRowAnimation:UITableViewRowAnimationNone];
+    } else {
         [self.tableView reloadRowsAtIndexPaths:@[_colorPath]
                               withRowAnimation:UITableViewRowAnimationNone];
     }
 }
 
+- (void)colorPickerViewController:(UIColorPickerViewController *)viewController
+                   didSelectColor:(UIColor *)color
+                     continuously:(BOOL)continuously {
+    (void)viewController;
+    (void)continuously;
+    [self savePickedColor:color];
+}
+
 - (void)colorPickerViewControllerDidFinish:(UIColorPickerViewController *)viewController {
-    if (_colorKey.length != 0) {
-        YTKACESetPreferenceObject(_colorKey, YTKACEHexFromColor(viewController.selectedColor));
-        if (_colorPath != nil) {
-            [self.tableView reloadRowsAtIndexPaths:@[_colorPath]
-                                  withRowAnimation:UITableViewRowAnimationNone];
-        }
+    if (![YTKACEHexFromColor(viewController.selectedColor) isEqual:_initialPickerHex]) {
+        [self savePickedColor:viewController.selectedColor];
     }
+    _initialPickerHex = nil;
     _colorKey = nil;
     _colorPath = nil;
 }
