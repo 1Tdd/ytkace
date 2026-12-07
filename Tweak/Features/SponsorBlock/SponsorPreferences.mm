@@ -807,7 +807,7 @@ static void YTKACEFetchStatsURL(NSURL *url, YTKACEStatsResult done) {
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.HTTPMethod = @"GET";
     [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
-    [request setValue:@"YTKACE/1.2.5 (iOS)" forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"YTKACE/" YTKACE_VERSION_STRING " (iOS)" forHTTPHeaderField:@"User-Agent"];
 
     NSURLSessionDataTask *task = [session dataTaskWithRequest:request
         completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {

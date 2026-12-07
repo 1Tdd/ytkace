@@ -45,11 +45,14 @@ YTKACE_FILES = \
 	Tweak/Features/Downloads/DownloadSponsor.mm \
 	Tweak/Features/Downloads/DownloadHooks.mm \
 	Tweak/Features/Downloads/PlaylistDownloader.mm \
+	Tweak/Features/Downloads/DownloadPlaylists.mm \
 	Tweak/Features/Downloads/YTKACEDownloadPlayerController.mm \
 	Tweak/Features/Downloads/YTKACEAudioPlayerController.mm \
 	Tweak/Features/Downloads/GlobalDownloadMiniPlayer.mm \
 	Tweak/Features/Appearance/OLEDHooks.mm \
 	Tweak/Features/Appearance/StartupHooks.mm \
+	Tweak/Features/Appearance/FontHooks.mm \
+	Tweak/Features/Interface/CommentGIFs.mm \
 	Tweak/Features/Appearance/PremiumLogoHooks.mm \
 	Tweak/Features/Queue/QueueHooks.mm \
 	Tweak/Features/Playback/BackgroundPlaybackHooks.mm \
@@ -127,7 +130,8 @@ YTKACE_FILES = \
 	Tweak/Settings/YTKACETabEditorController.mm \
 	Tweak/Settings/YTKACEActionBarLayoutView.mm \
 	Tweak/Settings/YTKACEButtonLayoutView.mm \
-	Tweak/Settings/YTKACEDownloadsController.mm
+	Tweak/Settings/YTKACEDownloadsController.mm \
+	Tweak/Settings/YTKACEDownloadPlaylistController.mm
 
 YTKACE_CFLAGS = -Wall -Wextra -Werror=return-type
 YTKACE_OBJCFLAGS = -fobjc-arc
@@ -138,7 +142,7 @@ YTKACE_CFLAGS += -Wno-module-import-in-extern-c
 YTKACE_CFLAGS += -I$(THEOS_PROJECT_DIR)/Vendor/FFmpeg/include
 YTKACE_CFLAGS += -I$(THEOS_PROJECT_DIR)/Vendor/DuoKit
 YTKACE_CCFLAGS = -std=c++17
-YTKACE_FRAMEWORKS = Foundation UIKit JavaScriptCore AVFoundation AVKit AudioToolbox Photos QuartzCore MediaPlayer Security SystemConfiguration UniformTypeIdentifiers VideoToolbox CoreMedia
+YTKACE_FRAMEWORKS = Foundation UIKit CoreText JavaScriptCore AVFoundation AVKit AudioToolbox Photos QuartzCore MediaPlayer Security SystemConfiguration UniformTypeIdentifiers VideoToolbox CoreMedia
 YTKACE_LIBRARIES = z icucore
 YTKACE_LDFLAGS = -Wl,-install_name,@rpath/YTKACE.dylib
 YTKACE_LDFLAGS += $(THEOS_PROJECT_DIR)/Vendor/FFmpeg/lib/libavformat.a

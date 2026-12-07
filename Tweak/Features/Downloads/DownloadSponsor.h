@@ -11,6 +11,7 @@ FOUNDATION_EXPORT void YTKACEAttachAdjustedSponsorSegments(NSURL *fileURL, NSStr
                                                           NSArray<NSDictionary *> *allSegments,
                                                           NSArray<NSDictionary *> *removedSegments);
 FOUNDATION_EXPORT NSString * _Nullable YTKACEStoredChannelName(NSURL *fileURL);
+FOUNDATION_EXPORT NSString * _Nullable YTKACEStoredVideoID(NSURL *fileURL);
 FOUNDATION_EXPORT NSArray<NSDictionary<NSString *, id> *> *YTKACEStoredSponsorSegments(NSURL *fileURL);
 FOUNDATION_EXPORT void YTKACERefreshSponsorSegments(
     NSURL *fileURL, void (^completion)(NSArray<NSDictionary<NSString *, id> *> *segments));
