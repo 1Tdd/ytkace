@@ -46,7 +46,6 @@ void YTKACEInstallHapticHooks(void);
 void YTKACEInstallAutoplayHooks(void);
 void YTKACEOpenPausedVideoActivated(id player);
 void YTKACEFullscreenVideoActivated(id player);
-id _Nullable YTKACESponsorActiveController(void);
 BOOL YTKACEQueueVideoIsLive(NSString * _Nullable videoID, id _Nullable player);
 void YTKACEInstallCaptionHooks(void);
 void YTKACEInstallAirPlayCaptionHooks(void);

@@ -215,7 +215,7 @@ static void YTKACEWatchTransitionToSize(UIViewController *receiver, SEL selector
     UIWindow *window = receiver.viewIfLoaded.window;
     const BOOL unfolding = DUOIsDuo() && YTKACEFeatureEnabled(@"YTKACE.Preference.Player.FullscreenOnUnfold") &&
         window != nil && YTKACEDuoWindowIsClosed(window.bounds.size) && !YTKACEDuoWindowIsClosed(size);
-    id player = unfolding ? YTKACESponsorActiveController() : nil;
+    id player = unfolding ? YTKACEActivePlayerViewController() : nil;
     id overlay = YTKACEMainOverlay(player);
     // Only a video the viewer was watching: fullscreen, or open on the watch page (not the miniplayer).
     const BOOL wasFullscreen = overlay != nil && YTKACEPlayerIsFullscreen(overlay);
