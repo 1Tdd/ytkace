@@ -2,6 +2,7 @@ import importlib.util
 import pathlib
 import struct
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -52,6 +53,17 @@ def fixture(section_offset: int = 0x400) -> bytes:
 
 
 class MachOInjectTests(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "win32", "POSIX file modes")
+    def test_rewrite_preserves_executable_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = pathlib.Path(directory) / "YouTube"
+            binary.write_bytes(fixture())
+            binary.chmod(0o755)
+            modified = MACHO.rewrite(binary.read_bytes(), add_load="@rpath/YTKACE.dylib")
+            MACHO.atomic_write(binary, modified)
+            self.assertEqual(binary.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(binary.read_bytes(), modified)
+
     def test_replaces_legacy_load(self):
         rewritten = MACHO.rewrite(
             fixture(),

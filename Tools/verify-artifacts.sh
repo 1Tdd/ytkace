@@ -49,6 +49,13 @@ with open(sys.argv[1], "rb") as handle:
     print(plistlib.load(handle)["CFBundleExecutable"])
 PY
   )"
+  test -x "$APP/$EXECUTABLE"
+  while IFS= read -r binary; do
+    if [[ ! -x "$binary" ]]; then
+      echo "Missing executable permission: $binary" >&2
+      exit 1
+    fi
+  done < <(python3 "$ROOT/Tools/list_macho.py" "$APP")
   LOADS="$(python3 "$ROOT/Tools/macho_inject.py" "$APP/$EXECUTABLE" --list)"
   [[ "$LOADS" == *'@rpath/YTKACE.dylib'* ]]
 fi

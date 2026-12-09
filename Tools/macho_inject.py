@@ -241,6 +241,9 @@ def atomic_write(path: pathlib.Path, data: bytes) -> None:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
+        # mkstemp creates a 0600 file. Keep the executable bits of the input.
+        if path.exists():
+            os.chmod(temporary_name, path.stat().st_mode & 0o777)
         os.replace(temporary_name, path)
     except BaseException:
         try:

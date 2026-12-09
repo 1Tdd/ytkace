@@ -40,6 +40,8 @@ trap 'rm -f "$ENTITLEMENTS"' EXIT
 while IFS= read -r binary; do
   if [[ "$binary" != "$MAIN" ]]; then
     "$LDID" -S "$binary"
+    # Some source IPAs store their extensions and frameworks as 0644.
+    chmod 755 "$binary"
   fi
 done < <(python3 "$ROOT/Tools/list_macho.py" "$APP")
 
@@ -48,3 +50,4 @@ if [[ -s "$ENTITLEMENTS" ]]; then
 else
   "$LDID" -S "$MAIN"
 fi
+chmod 755 "$MAIN"
