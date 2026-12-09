@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 env:
-  DEFAULT_IPA_URL: "https://www.dropbox.com/scl/fi/0pa15ymo1crqoh37ua14v/com.google.ios.youtube-21.47.6-eeveedecrypter.ipa?rlkey=q66okvz57iox2harvkra17cij&st=kj9fensp&dl=1"
+  DEFAULT_IPA_URL: "https://www.dropbox.com/scl/fi/mvv5x6ubhqqmt9tc4ganz/com.google.ios.youtube-21.49.5-eeveedecrypter.ipa?rlkey=3vz1ubmuli9v8hagrp7qvxnfl&st=h5msp7i0&dl=1"
 
 jobs:
   check:
@@ -38,7 +38,7 @@ jobs:
         if: inputs.ipa_url == ''
         with:
           path: YouTube.ipa
-          key: hooks-youtube-21.47.6
+          key: hooks-youtube-21.49.5
 
       - name: YouTube
         if: steps.youtube.outputs.cache-hit != 'true'

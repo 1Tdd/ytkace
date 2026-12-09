@@ -1061,6 +1061,8 @@
 "Videos open in fullscreen." = "Відео відкривається в повноекранному режимі.";
 "Auto Fullscreen Only When Open" = "Автоповний екран лише у відкритому стані";
 "On the iPhone Duo, keep videos upright while it's closed." = "На iPhone Duo зберігає відео вертикальним, поки пристрій закрито.";
+"Fullscreen When Unfolded" = "Повний екран при відкритті";
+"On the iPhone Duo, go fullscreen when it's opened." = "На iPhone Duo вмикати повний екран при відкритті.";
 "Exit Fullscreen at End" = "Виходити з повного екрана в кінці";
 "Leave fullscreen when a video ends." = "Виходити з повноекранного режиму після завершення відео.";
 "Swipe to Seek" = "Проведіть для перемотування";
@@ -1179,9 +1181,9 @@
 "Drop a button here to put it in ⋯." = "Перетягніть кнопку сюди, щоб помістити її в ⋯.";
 "Fill Screen" = "Заповнити екран";
 "Playback Settings" = "Налаштування відтворення";
-"YouTube Volume" = "Гучність YouTube";
-"YouTube Volume Max" = "Максимальна гучність YouTube";
-"YouTube Volume only changes YouTube, not the phone." = "Гучність YouTube змінює лише YouTube, а не телефон.";
+"YouTube Volume Boost" = "Підсилення гучності YouTube";
+"YouTube Volume Boost Max" = "Макс. підсилення гучності YouTube";
+"YouTube Volume Boost only changes YouTube, not the phone." = "Підсилення гучності YouTube змінює лише YouTube, а не телефон.";
 "Remove Lens" = "Видалити Lens";
 "Hide the Lens button that shows when you pause a Short." = "Приховує кнопку Lens, що з'являється при паузі Short.";
 "Shuffle" = "Перемішати";
